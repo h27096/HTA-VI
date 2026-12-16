@@ -22,12 +22,14 @@
 <div id="menu"><div class="panel"><h1>HTA <span class="accent">VI</span></h1><h2>WELCOME TO LAKEHAVEN</h2><p>Explore the first playable block of a fictional Midwestern city. Walk the streets, find the blue car, and take it for a drive.</p><button id="play">PLAY PRE-ALPHA</button><p style="font-size:12px">Henry Games · Version 0.1</p></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.181.0/+esm';
+import {createWorld} from './src/world/chunks.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9ac5e2);scene.fog=new THREE.Fog(0x9ac5e2,90,290);
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,700);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;document.body.prepend(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xcdefff,0x667d72,2.1));
 const sun=new THREE.DirectionalLight(0xfff0d2,2.1);sun.position.set(60,100,35);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-120;sun.shadow.camera.right=120;sun.shadow.camera.top=120;sun.shadow.camera.bottom=-120;scene.add(sun);
 const mat=(color)=>new THREE.MeshLambertMaterial({color});
+const world=createWorld(THREE,scene);world.update(0,0);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),mat(0x75a67c));ground.rotation.x=-Math.PI/2;scene.add(ground);
 const box=(w,h,d,x,y,z,m)=>{let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o};
 const asphalt=mat(0x35404b),sidewalk=mat(0xb1b6b5),stripe=mat(0xe8dcba),grass=mat(0x5e936b);
@@ -132,7 +134,7 @@ let lastTouch=null;renderer.domElement.addEventListener('touchstart',e=>{if(e.to
 renderer.domElement.addEventListener('touchmove',e=>{if(!lastTouch)return;const t=e.touches[0];yaw-=(t.clientX-lastTouch.x)*.008;pitch=THREE.MathUtils.clamp(pitch+(t.clientY-lastTouch.y)*.004,-.15,.8);lastTouch={x:t.clientX,y:t.clientY}},{passive:true});
 renderer.domElement.addEventListener('touchend',()=>lastTouch=null);
 function toggleCar(){if(!playing)return;if(driving){driving=false;player.position.copy(car.position).add(new THREE.Vector3(3,0,0));player.visible=true;speed=0}else if(player.position.distanceTo(car.position)<10){driving=true;player.visible=false;yaw=car.rotation.y}}
-function blocked(x,z){if(Math.abs(x)>195||Math.abs(z)>195)return true;for(let i=-4;i<4;i++)for(let j=-4;j<4;j++){let bx=i*45+22.5,bz=j*45+22.5;if(Math.abs(x-bx)<14.5&&Math.abs(z-bz)<14.5&&!(Math.abs(bx)<35&&Math.abs(bz)<35))return true}return false}
+function blocked(x,z){if(x<world.bounds.minX+2||x>world.bounds.maxX-2||z<world.bounds.minZ+2||z>world.bounds.maxZ-2)return true;for(let i=-4;i<4;i++)for(let j=-4;j<4;j++){let bx=i*45+22.5,bz=j*45+22.5;if(Math.abs(x-bx)<14.5&&Math.abs(z-bz)<14.5&&!(Math.abs(bx)<35&&Math.abs(bz)<35))return true}return false}
 const clock=new THREE.Clock(),v=new THREE.Vector3();
 function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.05);
 if(playing){if(driving){speed=THREE.MathUtils.clamp(speed+(Number(!!keys.w)-Number(!!keys.s))*22*dt,-15,32);speed*=Math.pow(.985,dt*60);car.rotation.y+=(Number(!!keys.a)-Number(!!keys.d))*dt*1.2*Math.min(1,Math.abs(speed)/8)*(speed>=0?1:-1);let nx=car.position.x-Math.sin(car.rotation.y)*speed*dt,nz=car.position.z-Math.cos(car.rotation.y)*speed*dt;if(!blocked(nx,nz))car.position.set(nx,0,nz);else speed=0;yaw=THREE.MathUtils.lerp(yaw,car.rotation.y,dt*2.5)}
@@ -153,8 +155,8 @@ if(playing)for(const p of pedestrians){
  n.rotation.y=p.axis?(p.dir>0?-Math.PI/2:Math.PI/2):(p.dir>0?Math.PI:0);
  for(let i=0;i<p.limbs.length;i++){const swing=moving?Math.sin(p.phase+(i<2?0:Math.PI))*.42*(i%2===0?-1:1):0;p.limbs[i].rotation.x=THREE.MathUtils.lerp(p.limbs[i].rotation.x,swing,Math.min(1,dt*10));}
 }
-const target=driving?car.position:player.position;const dist=driving?17:8;let desired=new THREE.Vector3(target.x+Math.sin(yaw)*dist,target.y+(driving?6:4)+pitch*12,target.z+Math.cos(yaw)*dist);camera.position.lerp(desired,Math.min(1,dt*8));camera.lookAt(target.x,driving?2.1:1.7,target.z);
+const target=driving?car.position:player.position;world.update(target.x,target.z);const dist=driving?17:8;let desired=new THREE.Vector3(target.x+Math.sin(yaw)*dist,target.y+(driving?6:4)+pitch*12,target.z+Math.cos(yaw)*dist);camera.position.lerp(desired,Math.min(1,dt*8));camera.lookAt(target.x,driving?2.1:1.7,target.z);
 status.textContent=driving?'DRIVING · '+Math.round(Math.abs(speed)*3.6)+' km/h':'ON FOOT'+(player.position.distanceTo(car.position)<10?' · Press E to drive':'');
-renderer.render(scene,camera)}animate();
+status.textContent+=' · '+world.loaded+' chunks · '+Math.round(target.x)+', '+Math.round(target.z);renderer.render(scene,camera)}animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>
