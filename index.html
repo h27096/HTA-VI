@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HTA VI — Lakehaven</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;background:#071219;color:#fff;font-family:system-ui,Arial,sans-serif;overflow:hidden}
+  canvas{display:block}#hud{position:fixed;top:15px;left:16px;pointer-events:none;text-shadow:0 2px 4px #000;font-weight:700}#hud small{display:block;font-weight:400;color:#c4d6de}
+  #help{position:fixed;bottom:16px;left:16px;background:#081720c9;padding:12px 16px;border-radius:10px;font-size:13px;line-height:1.6}
+  #menu{position:fixed;inset:0;background:linear-gradient(140deg,#07101cf2,#1a3940ed);display:grid;place-items:center}
+  #menu .panel{text-align:center;padding:36px;max-width:450px}h1{font-size:clamp(42px,9vw,80px);margin:0;letter-spacing:-4px}
+  .accent{color:#76d2e6}p{color:#d5e6ee}button{background:#76d2e6;color:#08202e;border:0;padding:14px 28px;font-weight:800;font-size:16px;border-radius:9px;cursor:pointer}
+  #crosshair{position:fixed;top:50%;left:50%;width:5px;height:5px;border:1px solid #fff;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+  #touch{display:none;position:fixed;bottom:20px;right:20px;gap:8px}#touch button{padding:15px;touch-action:none;opacity:.85}
+  @media(pointer:coarse){#touch{display:flex}#help{bottom:120px;max-width:60vw}}
+</style>
+</head>
+<body>
+<div id="hud">HTA <span class="accent">VI</span><small>LAKEHAVEN, LINCOLN · PRE-ALPHA 0.1</small><div id="status"></div></div>
+<div id="crosshair"></div><div id="help">WASD — move · Shift — sprint<br>Drag mouse — look · E — enter/exit car<br>Esc — release mouse</div>
+<div id="touch"><button data-key="w">▲</button><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button><button data-key="e">E</button></div>
+<div id="menu"><div class="panel"><h1>HTA <span class="accent">VI</span></h1><h2>WELCOME TO LAKEHAVEN</h2><p>Explore the first playable block of a fictional Midwestern city. Walk the streets, find the blue car, and take it for a drive.</p><button id="play">PLAY PRE-ALPHA</button><p style="font-size:12px">Henry Games · Version 0.1</p></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.181.0/+esm';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9ac5e2);scene.fog=new THREE.Fog(0x9ac5e2,90,290);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,700);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;document.body.prepend(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xcdefff,0x667d72,2.1));
+const sun=new THREE.DirectionalLight(0xfff0d2,2.1);sun.position.set(60,100,35);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-120;sun.shadow.camera.right=120;sun.shadow.camera.top=120;sun.shadow.camera.bottom=-120;scene.add(sun);
+const mat=(color)=>new THREE.MeshLambertMaterial({color});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),mat(0x75a67c));ground.rotation.x=-Math.PI/2;scene.add(ground);
+const box=(w,h,d,x,y,z,m)=>{let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o};
+const asphalt=mat(0x35404b),sidewalk=mat(0xb1b6b5),stripe=mat(0xe8dcba),grass=mat(0x5e936b);
+for(let k=-4;k<=4;k++){let p=k*45;box(13,.08,420,p,.05,0,asphalt);box(420,.08,13,0,.05,p,asphalt);
+for(let i=-9;i<=9;i++){let t=i*22;box(.22,.015,8,p,.105,t,stripe);box(8,.015,.22,t,.105,p,stripe)}
+for(let s of [-1,1]){box(3,.13,420,p+s*9.4,.09,0,sidewalk);box(420,.13,3,0,.09,p+s*9.4,sidewalk)}}
+let seed=42;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+const palette=[0x879eab,0xd4c6ad,0xa7b3b4,0x8198a1,0xb4a895,0x758a9c];
+for(let i=-4;i<4;i++)for(let j=-4;j<4;j++){let x=i*45+22.5,z=j*45+22.5;if(Math.abs(x)<35&&Math.abs(z)<35)continue;let height=(Math.abs(i)<2&&Math.abs(j)<2?23:8)+rand()*(Math.abs(i)<2&&Math.abs(j)<2?65:20);
+let b=box(25,height,25,x,height/2,z,mat(palette[Math.floor(rand()*palette.length)]));b.userData.building=true;
+const glass=mat(0x294a60);for(let y=4;y<height-1;y+=5)for(let s=-1;s<=1;s++){box(3,2,.15,x+s*7.2,y,z+12.57,glass);box(3,2,.15,x+s*7.2,y,z-12.57,glass)}}
+for(let x=-180;x<=180;x+=45)for(let z=-180;z<=180;z+=45){if(rand()<.4)continue;let tx=x+15+(rand()-.5)*6,tz=z+15+(rand()-.5)*6;if(Math.abs(tx)<15&&Math.abs(tz)<15)continue;box(.9,5,.9,tx,2.5,tz,mat(0x765b42));let crown=new THREE.Mesh(new THREE.ConeGeometry(4,10,7),mat(0x32784d));crown.position.set(tx,10,tz);scene.add(crown)}
+const car=new THREE.Group();const carBody=new THREE.Mesh(new THREE.BoxGeometry(4,1.15,7),mat(0x2677c2));carBody.position.y=1.1;car.add(carBody);
+const cabin=new THREE.Mesh(new THREE.BoxGeometry(3.35,1.35,3.3),mat(0x274f69));cabin.position.set(0,2,0);car.add(cabin);
+for(let x of [-1.9,1.9])for(let z of [-2.4,2.4]){let wheel=new THREE.Mesh(new THREE.CylinderGeometry(.7,.7,.45,12),mat(0x1b252a));wheel.rotation.z=Math.PI/2;wheel.position.set(x,.72,z);car.add(wheel)}
+car.position.set(6,0,2);scene.add(car);
+const player=new THREE.Group();let body=new THREE.Mesh(new THREE.CylinderGeometry(.53,.6,1.7,9),mat(0x253b56));body.position.y=1.25;player.add(body);
+let head=new THREE.Mesh(new THREE.SphereGeometry(.48,12,10),mat(0xe2b38f));head.position.y=2.48;player.add(head);
+player.position.set(0,0,13);scene.add(player);
+const keys={},menu=document.getElementById('menu'),status=document.getElementById('status');let driving=false,yaw=0,pitch=.17,speed=0,playing=false;
+document.getElementById('play').onclick=()=>{menu.style.display='none';playing=true;if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.()};
+renderer.domElement.addEventListener('click',()=>{if(playing&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.()});
+document.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e'&&!e.repeat)toggleCar()});
+document.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==renderer.domElement)return;yaw-=e.movementX*.0025;pitch=THREE.MathUtils.clamp(pitch+e.movementY*.002,-.15,.8)});
+for(const b of document.querySelectorAll('#touch button')){let key=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true;if(key==='e')toggleCar()});for(const n of ['pointerup','pointercancel','pointerleave'])b.addEventListener(n,()=>keys[key]=false)}
+let lastTouch=null;renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length)lastTouch={x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true});
+renderer.domElement.addEventListener('touchmove',e=>{if(!lastTouch)return;const t=e.touches[0];yaw-=(t.clientX-lastTouch.x)*.008;pitch=THREE.MathUtils.clamp(pitch+(t.clientY-lastTouch.y)*.004,-.15,.8);lastTouch={x:t.clientX,y:t.clientY}},{passive:true});
+renderer.domElement.addEventListener('touchend',()=>lastTouch=null);
+function toggleCar(){if(!playing)return;if(driving){driving=false;player.position.copy(car.position).add(new THREE.Vector3(3,0,0));player.visible=true;speed=0}else if(player.position.distanceTo(car.position)<10){driving=true;player.visible=false;yaw=car.rotation.y}}
+function blocked(x,z){if(Math.abs(x)>195||Math.abs(z)>195)return true;for(let i=-4;i<4;i++)for(let j=-4;j<4;j++){let bx=i*45+22.5,bz=j*45+22.5;if(Math.abs(x-bx)<14.5&&Math.abs(z-bz)<14.5&&!(Math.abs(bx)<35&&Math.abs(bz)<35))return true}return false}
+const clock=new THREE.Clock(),v=new THREE.Vector3();
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.05);
+if(playing){if(driving){speed=THREE.MathUtils.clamp(speed+(Number(!!keys.w)-Number(!!keys.s))*22*dt,-15,32);speed*=Math.pow(.985,dt*60);car.rotation.y+=(Number(!!keys.a)-Number(!!keys.d))*dt*1.2*Math.min(1,Math.abs(speed)/8)*(speed>=0?1:-1);let nx=car.position.x-Math.sin(car.rotation.y)*speed*dt,nz=car.position.z-Math.cos(car.rotation.y)*speed*dt;if(!blocked(nx,nz))car.position.set(nx,0,nz);else speed=0;yaw=THREE.MathUtils.lerp(yaw,car.rotation.y,dt*2.5)}
+else{let f=Number(!!keys.w)-Number(!!keys.s),s=Number(!!keys.d)-Number(!!keys.a);v.set(Math.sin(yaw)*f+Math.cos(yaw)*s,0,Math.cos(yaw)*f-Math.sin(yaw)*s);if(v.lengthSq()>0){v.normalize().multiplyScalar((keys.shift?11:6)*dt);let nx=player.position.x+v.x,nz=player.position.z+v.z;if(!blocked(nx,player.position.z))player.position.x=nx;if(!blocked(player.position.x,nz))player.position.z=nz;player.rotation.y=Math.atan2(-v.x,-v.z)}}}
+const target=driving?car.position:player.position;const dist=driving?17:8;let desired=new THREE.Vector3(target.x+Math.sin(yaw)*dist,target.y+(driving?6:4)+pitch*12,target.z+Math.cos(yaw)*dist);camera.position.lerp(desired,Math.min(1,dt*8));camera.lookAt(target.x,driving?2.1:1.7,target.z);
+status.textContent=driving?'DRIVING · '+Math.round(Math.abs(speed)*3.6)+' km/h':'ON FOOT'+(player.position.distanceTo(car.position)<10?' · Press E to drive':'');
+renderer.render(scene,camera)}animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
