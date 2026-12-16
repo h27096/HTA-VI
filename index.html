@@ -40,9 +40,39 @@ for(let i=-4;i<4;i++)for(let j=-4;j<4;j++){let x=i*45+22.5,z=j*45+22.5;if(Math.a
 let b=box(25,height,25,x,height/2,z,mat(palette[Math.floor(rand()*palette.length)]));b.userData.building=true;
 const glass=mat(0x294a60);for(let y=4;y<height-1;y+=5)for(let s=-1;s<=1;s++){box(3,2,.15,x+s*7.2,y,z+12.57,glass);box(3,2,.15,x+s*7.2,y,z-12.57,glass)}}
 for(let x=-180;x<=180;x+=45)for(let z=-180;z<=180;z+=45){if(rand()<.4)continue;let tx=x+15+(rand()-.5)*6,tz=z+15+(rand()-.5)*6;if(Math.abs(tx)<15&&Math.abs(tz)<15)continue;box(.9,5,.9,tx,2.5,tz,mat(0x765b42));let crown=new THREE.Mesh(new THREE.ConeGeometry(4,10,7),mat(0x32784d));crown.position.set(tx,10,tz);scene.add(crown)}
-const car=new THREE.Group();const carBody=new THREE.Mesh(new THREE.BoxGeometry(4,1.15,7),mat(0x2677c2));carBody.position.y=1.1;car.add(carBody);
-const cabin=new THREE.Mesh(new THREE.BoxGeometry(3.35,1.35,3.3),mat(0x274f69));cabin.position.set(0,2,0);car.add(cabin);
-for(let x of [-1.9,1.9])for(let z of [-2.4,2.4]){let wheel=new THREE.Mesh(new THREE.CylinderGeometry(.7,.7,.45,12),mat(0x1b252a));wheel.rotation.z=Math.PI/2;wheel.position.set(x,.72,z);car.add(wheel)}
+const car=new THREE.Group();
+const paint=mat(0x2677c2),trim=mat(0x202831),glassCar=mat(0x263e50),chrome=mat(0xaab8c1),rubber=mat(0x171a1e),lamp=mat(0xfff2c9),tail=mat(0xd92c36);
+function carPart(g,m,x,y,z,parent=car){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+const cb=(m,w,h,d,x,y,z)=>carPart(new THREE.BoxGeometry(w,h,d),m,x,y,z);
+cb(paint,3.65,.83,6.65,0,1.03,0);
+cb(trim,3.55,.24,6.5,0,.58,0);
+cb(paint,3.48,.24,2.15,0,1.53,-2.13);
+cb(paint,3.48,.22,1.48,0,1.51,2.48);
+const cabinShape=new THREE.Shape();cabinShape.moveTo(-1.55,0);cabinShape.lineTo(-.78,1.03);cabinShape.lineTo(.88,1.03);cabinShape.lineTo(1.62,0);cabinShape.closePath();
+const cabinGeo=new THREE.ExtrudeGeometry(cabinShape,{depth:2.88,bevelEnabled:false});cabinGeo.translate(0,0,-1.44);cabinGeo.rotateY(Math.PI/2);
+carPart(cabinGeo,glassCar,0,1.49,.13);
+cb(paint,2.94,.12,1.72,0,2.55,.08);
+for(const side of [-1,1]){
+ cb(paint,.10,1.0,.12,side*1.46,1.99,.15);
+ cb(trim,.12,.035,3.1,side*1.83,1.17,.05);
+ cb(chrome,.06,.09,.36,side*1.85,1.39,.42);
+ cb(paint,.35,.18,.42,side*1.83,1.76,-.85);
+ cb(glassCar,.035,.12,.31,side*2.01,1.76,-.85);
+ cb(lamp,.88,.25,.09,side*1.25,1.29,-3.36);
+ cb(tail,.91,.26,.09,side*1.25,1.26,3.36);
+}
+cb(trim,1.47,.36,.10,0,1.22,-3.36);
+for(let i=0;i<4;i++)cb(chrome,1.38,.025,.035,0,1.08+i*.085,-3.43);
+cb(trim,3.55,.27,.20,0,.74,-3.39);cb(trim,3.55,.27,.20,0,.74,3.39);
+cb(chrome,.65,.27,.05,0,1.03,3.51);
+const wheels=[];
+for(const x of [-1.77,1.77])for(const z of [-2.16,2.16]){
+ const pivot=new THREE.Group();pivot.position.set(x,.69,z);car.add(pivot);wheels.push(pivot);
+ const tire=carPart(new THREE.CylinderGeometry(.68,.68,.47,24),rubber,0,0,0,pivot);tire.rotation.z=Math.PI/2;
+ const side=Math.sign(x);const rim=carPart(new THREE.CylinderGeometry(.43,.43,.035,20),chrome,side*.245,0,0,pivot);rim.rotation.z=Math.PI/2;
+ for(let i=0;i<5;i++){const spoke=carPart(new THREE.BoxGeometry(.04,.08,.65),trim,side*.27,0,0,pivot);spoke.rotation.x=i*Math.PI/5;}
+ const hub=carPart(new THREE.CylinderGeometry(.13,.13,.045,12),chrome,side*.29,0,0,pivot);hub.rotation.z=Math.PI/2;
+}
 car.position.set(6,0,2);scene.add(car);
 const player=new THREE.Group();
 const skin=mat(0xc99570),shirt=mat(0x253b56),denim=mat(0x34465b),shoe=mat(0x20252a),hair=mat(0x39291e),white=mat(0xf5f3ec),dark=mat(0x20252a);
@@ -93,6 +123,7 @@ const clock=new THREE.Clock(),v=new THREE.Vector3();
 function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.05);
 if(playing){if(driving){speed=THREE.MathUtils.clamp(speed+(Number(!!keys.w)-Number(!!keys.s))*22*dt,-15,32);speed*=Math.pow(.985,dt*60);car.rotation.y+=(Number(!!keys.a)-Number(!!keys.d))*dt*1.2*Math.min(1,Math.abs(speed)/8)*(speed>=0?1:-1);let nx=car.position.x-Math.sin(car.rotation.y)*speed*dt,nz=car.position.z-Math.cos(car.rotation.y)*speed*dt;if(!blocked(nx,nz))car.position.set(nx,0,nz);else speed=0;yaw=THREE.MathUtils.lerp(yaw,car.rotation.y,dt*2.5)}
 else{let f=Number(!!keys.w)-Number(!!keys.s),s=Number(!!keys.d)-Number(!!keys.a);v.set(-Math.sin(yaw)*f+Math.cos(yaw)*s,0,-Math.cos(yaw)*f-Math.sin(yaw)*s);if(v.lengthSq()>0){v.normalize().multiplyScalar((keys.shift?11:6)*dt);let nx=player.position.x+v.x,nz=player.position.z+v.z;if(!blocked(nx,player.position.z))player.position.x=nx;if(!blocked(player.position.x,nz))player.position.z=nz;player.rotation.y=Math.atan2(-v.x,-v.z)}}}
+if(driving)for(const wheel of wheels)wheel.rotation.x-=speed*dt/.68;
 const walking=playing&&!driving&&(keys.w||keys.a||keys.s||keys.d);
 if(walking)walkPhase+=dt*(keys.shift?13:8);
 for(let i=0;i<2;i++){const swing=walking?Math.sin(walkPhase+i*Math.PI)*.55:0;legs[i].rotation.x=THREE.MathUtils.lerp(legs[i].rotation.x,swing,Math.min(1,dt*14));arms[i].rotation.x=THREE.MathUtils.lerp(arms[i].rotation.x,-swing*.8,Math.min(1,dt*14));}
